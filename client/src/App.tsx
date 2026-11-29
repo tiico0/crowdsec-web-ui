@@ -11,6 +11,7 @@ import { SyncOverlay } from "./components/SyncOverlay";
 import { getBasePath } from "./lib/basePath";
 import { normalizeLanguagePreference, useI18n } from "./lib/i18n";
 import { normalizeFontPreference, useFont } from "./lib/font";
+import { useTiicoHomeExtAvailability } from './hooks/useTiicoHomeExtAvailability';
 
 const Statistics = lazy(async () => ({ default: (await import('./pages/Statistics')).Statistics }));
 const Dashboard = lazy(async () => ({ default: (await import('./pages/Dashboard')).Dashboard }));
@@ -18,6 +19,7 @@ const Alerts = lazy(async () => ({ default: (await import('./pages/Alerts')).Ale
 const Decisions = lazy(async () => ({ default: (await import('./pages/Decisions')).Decisions }));
 const Allowlists = lazy(async () => ({ default: (await import('./pages/Allowlists')).Allowlists }));
 const Metrics = lazy(async () => ({ default: (await import('./pages/Metrics')).Metrics }));
+const TiicoHomeExt = lazy(async () => ({ default: (await import('./pages/TiicoHomeExt')).TiicoHomeExt }));
 const Notifications = lazy(async () => ({ default: (await import('./pages/Notifications')).Notifications }));
 const Settings = lazy(async () => ({ default: (await import('./pages/Settings')).Settings }));
 const Login = lazy(async () => ({ default: (await import('./pages/Login')).Login }));
@@ -55,6 +57,37 @@ function ProtectedProviders({ children }: { children: ReactNode }) {
         </NotificationUnreadProvider>
       </RefreshProvider>
     </ToastProvider>
+  );
+}
+
+
+function TiicoHomeExtRoute() {
+  const availability = useTiicoHomeExtAvailability();
+  const { t } = useI18n();
+
+  if (availability === 'loading') {
+    return <RouteFallback />;
+  }
+
+  if (availability === 'disabled') {
+    return <Navigate to="/" replace />;
+  }
+
+  if (availability === 'unavailable') {
+    return (
+      <div
+        role="alert"
+        className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300"
+      >
+        {t('pages.tiicohomeExt.navigationUnavailable')}
+      </div>
+    );
+  }
+
+  return (
+    <Suspense fallback={<RouteFallback />}>
+      <TiicoHomeExt />
+    </Suspense>
   );
 }
 
@@ -107,6 +140,7 @@ function ProtectedAppShell() {
               </Suspense>
             )}
           />
+          <Route path="tiicohome-ext" element={<TiicoHomeExtRoute />} />
           <Route
             path="notifications"
             element={(

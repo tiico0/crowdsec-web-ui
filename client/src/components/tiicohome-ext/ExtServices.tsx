@@ -5,7 +5,7 @@
  *
  * File          : ExtServices.tsx
  * Location      : client/src/components/tiicohome-ext/
- * Version       : 0.1.1
+ * Version       : 0.1.3
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -34,6 +34,12 @@
  * Review expected states when collector architecture changes.
  *
  * HISTORY
+ * 0.1.3 - 2026-11-29
+ * Localize valid ISO systemd timestamps.
+ *
+ * 0.1.2 - 2026-11-29
+ * Integrate native i18n and presentation settings.
+ *
  * 0.1.1 - 2026-11-29
  * Separate React components and utility exports.
  * Resolve React Fast Refresh lint violations.
@@ -43,6 +49,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * ============================================================================
  */
+
+import { useTiicoHomeExtPresentation } from "../../hooks/useTiicoHomeExtPresentation";
+
 
 import type {
   ExtServices as ExtServicesData,
@@ -71,27 +80,27 @@ interface ServiceDefinition {
 const serviceDefinitions: ServiceDefinition[] = [
   {
     key: 'sync',
-    title: 'EXT synchronization service',
+    title: "pages.tiicohomeExt.ui.ext_synchronization_service",
     kind: 'oneshot',
   },
   {
     key: 'apply',
-    title: 'RouterOS enforcement service',
+    title: "pages.tiicohomeExt.ui.routeros_enforcement_service",
     kind: 'oneshot',
   },
   {
     key: 'sync_timer',
-    title: 'Synchronization timer',
+    title: "pages.tiicohomeExt.ui.synchronization_timer",
     kind: 'timer',
   },
   {
     key: 'apply_timer',
-    title: 'Enforcement timer',
+    title: "pages.tiicohomeExt.ui.enforcement_timer",
     kind: 'timer',
   },
   {
     key: 'qualification',
-    title: 'Qualification timer',
+    title: "pages.tiicohomeExt.ui.qualification_timer",
     kind: 'qualification',
   },
 ];
@@ -104,19 +113,35 @@ function ServiceCard({
   definition: ServiceDefinition;
   service: ExtSystemdStatus;
 }) {
+  const { t, formatExtDate } = useTiicoHomeExtPresentation();
+
+  const lastExit = service.last_exit;
+
+  const isIsoTimestamp = Boolean(
+    lastExit &&
+    /^\d{4}-\d{2}-\d{2}T/.test(lastExit) &&
+    /(?:Z|[+-]\d{2}:\d{2})$/.test(lastExit) &&
+    Number.isFinite(Date.parse(lastExit))
+  );
+
+  const formattedLastExit =
+    lastExit && isIsoTimestamp
+      ? formatExtDate(lastExit)
+      : lastExit;
+
   const health = evaluateExtService(
     service,
     definition.kind,
   );
 
   const details = [
-    ['Load state', service.load_state],
-    ['Active state', service.active_state],
-    ['Sub state', service.sub_state],
-    ['Boot activation', service.enabled_state],
-    ['Result', service.result],
-    ['Exit status', service.exit_status],
-    ['Last execution exit', service.last_exit],
+    [t("pages.tiicohomeExt.ui.load_state"), service.load_state],
+    [t("pages.tiicohomeExt.ui.active_state"), service.active_state],
+    [t("pages.tiicohomeExt.ui.sub_state"), service.sub_state],
+    [t("pages.tiicohomeExt.ui.boot_activation"), service.enabled_state],
+    [t("pages.tiicohomeExt.ui.result"), service.result],
+    [t("pages.tiicohomeExt.ui.exit_status"), service.exit_status],
+    [t("pages.tiicohomeExt.ui.last_execution_exit"), formattedLastExit],
   ];
 
   return (
@@ -125,7 +150,7 @@ function ServiceCard({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="font-semibold">
-              {definition.title}
+              {t(definition.title)}
             </h3>
 
             <p className="break-all font-mono text-xs text-gray-500">
@@ -134,7 +159,7 @@ function ServiceCard({
           </div>
 
           <ExtStatus tone={health.tone}>
-            {health.label}
+            {t(health.label)}
           </ExtStatus>
         </div>
 
@@ -164,16 +189,15 @@ export function ExtServices({
 }: {
   services: ExtServicesData;
 }) {
+  const { t } = useTiicoHomeExtPresentation();
+
   return (
     <div className="space-y-5">
       <ExtNotice
-        title="Service lifecycle"
+        title={t("pages.tiicohomeExt.ui.service_lifecycle")}
         tone="info"
       >
-        An inactive oneshot service is not
-        necessarily unhealthy. Its last execution
-        result and scheduling timer must also
-        be considered.
+        {t("pages.tiicohomeExt.ui.an_inactive_oneshot_service_is_not_necessarily_unhealthy_its_last_execution_result_and_scheduling_timer_must_also_be_considered")}
       </ExtNotice>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

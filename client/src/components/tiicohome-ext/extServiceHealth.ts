@@ -5,7 +5,7 @@
  *
  * File          : extServiceHealth.ts
  * Location      : client/src/components/tiicohome-ext/
- * Version       : 0.1.0
+ * Version       : 0.1.1
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -45,6 +45,9 @@
  * Keep non-component exports outside React component files.
  *
  * HISTORY
+ * 0.1.1 - 2026-11-29
+ * Integrate native i18n and presentation settings.
+ *
  * ----------------------------------------------------------------------------
  * 0.1.0 - 2026-11-29
  * Initial extraction from EXT presentation components.
@@ -75,21 +78,21 @@ export function evaluateExtService(
 ): ServiceHealth {
   if (service.valid !== 1) {
     return {
-      label: 'Unknown',
+      label: "pages.tiicohomeExt.ui.unknown",
       tone: 'warning',
     };
   }
 
   if (service.load_state !== 'loaded') {
     return {
-      label: 'Not loaded or unknown',
+      label: "pages.tiicohomeExt.ui.not_loaded_or_unknown",
       tone: 'warning',
     };
   }
 
   if (service.active_state === 'failed') {
     return {
-      label: 'Failed',
+      label: "pages.tiicohomeExt.ui.failed",
       tone: 'danger',
     };
   }
@@ -100,13 +103,13 @@ export function evaluateExtService(
       service.enabled_state === 'disabled'
     ) {
       return {
-        label: 'Intentionally disabled',
+        label: "pages.tiicohomeExt.ui.intentionally_disabled",
         tone: 'neutral',
       };
     }
 
     return {
-      label: 'Review qualification state',
+      label: "pages.tiicohomeExt.ui.review_qualification_state",
       tone: 'warning',
     };
   }
@@ -117,20 +120,20 @@ export function evaluateExtService(
       service.enabled_state === 'enabled'
     ) {
       return {
-        label: 'Active',
+        label: "pages.tiicohomeExt.ui.active",
         tone: 'success',
       };
     }
 
     return {
-      label: 'Timer not fully active',
+      label: "pages.tiicohomeExt.ui.timer_not_fully_active",
       tone: 'warning',
     };
   }
 
   if (service.active_state === 'activating') {
     return {
-      label: 'Running',
+      label: "pages.tiicohomeExt.ui.running",
       tone: 'info',
     };
   }
@@ -142,7 +145,7 @@ export function evaluateExtService(
     service.last_exit
   ) {
     return {
-      label: 'Last execution successful',
+      label: "pages.tiicohomeExt.ui.last_execution_successful",
       tone: 'success',
     };
   }
@@ -152,13 +155,13 @@ export function evaluateExtService(
     service.result !== 'success'
   ) {
     return {
-      label: 'Execution failed',
+      label: "pages.tiicohomeExt.ui.execution_failed",
       tone: 'danger',
     };
   }
 
   return {
-    label: 'Review service state',
+    label: "pages.tiicohomeExt.ui.review_service_state",
     tone: 'warning',
   };
 }

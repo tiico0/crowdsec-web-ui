@@ -5,7 +5,7 @@
  *
  * File          : ExtSummary.tsx
  * Location      : client/src/components/tiicohome-ext/
- * Version       : 0.1.1
+ * Version       : 0.1.2
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -34,6 +34,9 @@
  * Preserve the distinction between unknown and zero values.
  *
  * HISTORY
+ * 0.1.2 - 2026-11-29
+ * Integrate native i18n and presentation settings.
+ *
  * 0.1.1 - 2026-11-29
  * Separate React components and utility exports.
  * Resolve React Fast Refresh lint violations.
@@ -43,6 +46,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * ============================================================================
  */
+
+import { useTiicoHomeExtPresentation } from "../../hooks/useTiicoHomeExtPresentation";
+
 
 import type {
   ExtValidSnapshot,
@@ -56,18 +62,15 @@ import {
   ExtStatus,
 } from './ExtUi';
 
-import {
-  formatExtAge,
-  formatExtBytes,
-  formatExtDate,
-  formatExtNumber,
-} from './extUtils';
+
 
 export function ExtSummary({
   snapshot,
 }: {
   snapshot: ExtValidSnapshot;
 }) {
+  const { t, formatExtNumber, formatExtDate, formatExtAge, formatExtBytes } = useTiicoHomeExtPresentation();
+
   const {
     summary,
     synchronization,
@@ -78,43 +81,40 @@ export function ExtSummary({
     <div className="space-y-5">
       {!synchronization.fresh && (
         <ExtNotice
-          title="EXT synchronization is stale"
+          title={t("pages.tiicohomeExt.ui.ext_synchronization_is_stale")}
           tone="warning"
         >
-          The local collector is available, but the
-          upstream synchronization is not fresh.
+          {t("pages.tiicohomeExt.ui.the_local_collector_is_available_but_the_upstream_synchronization_is_not_fresh")}
         </ExtNotice>
       )}
 
       {summary.operations_unresolved > 0 && (
         <ExtNotice
-          title="Unresolved enforcement operations"
+          title={t("pages.tiicohomeExt.ui.unresolved_enforcement_operations")}
           tone="danger"
         >
-          {summary.operations_unresolved} operations
-          require investigation.
+          {formatExtNumber(summary.operations_unresolved)} {' '}{t("pages.tiicohomeExt.ui.operations_require_investigation")}
         </ExtNotice>
       )}
 
       {summary.active_ips_without_verified_add > 0 && (
         <ExtNotice
-          title="Active IP addresses without verified ADD"
+          title={t("pages.tiicohomeExt.ui.active_ip_addresses_without_verified_add")}
           tone="warning"
         >
-          {summary.active_ips_without_verified_add}
-          {' '}active IP addresses have no historical
-          verified ADD operation.
+          {formatExtNumber(summary.active_ips_without_verified_add)}
+          {' '}{t("pages.tiicohomeExt.ui.active_ip_addresses_have_no_historical_verified_add_operation")}
         </ExtNotice>
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <ExtMetric
-          label="Received sanctions"
+          label={t("pages.tiicohomeExt.ui.received_sanctions")}
           value={summary.sanctions_total}
         />
 
         <ExtMetric
-          label="Active sanctions"
+          label={t("pages.tiicohomeExt.ui.active_sanctions")}
           value={summary.sanctions_active}
           tone={
             summary.sanctions_active > 0
@@ -124,29 +124,29 @@ export function ExtSummary({
         />
 
         <ExtMetric
-          label="Expired sanctions"
+          label={t("pages.tiicohomeExt.ui.expired_sanctions")}
           value={summary.sanctions_expired}
         />
 
         <ExtMetric
-          label="Revoked sanctions"
+          label={t("pages.tiicohomeExt.ui.revoked_sanctions")}
           value={summary.sanctions_revoked}
         />
 
         <ExtMetric
-          label="Active unique IPs"
+          label={t("pages.tiicohomeExt.ui.active_unique_ips")}
           value={summary.active_ips}
         />
 
         <ExtMetric
-          label="Historical verified ADD"
-          value={summary.operations_verified_add}
-          description="Historical enforcement records"
+          label={t("pages.tiicohomeExt.ui.historical_verified_add")}
+          value={formatExtNumber(summary.operations_verified_add)}
+          description={t("pages.tiicohomeExt.ui.historical_enforcement_records")}
         />
 
         <ExtMetric
-          label="Unresolved operations"
-          value={summary.operations_unresolved}
+          label={t("pages.tiicohomeExt.ui.unresolved_operations")}
+          value={formatExtNumber(summary.operations_unresolved)}
           tone={
             summary.operations_unresolved > 0
               ? 'danger'
@@ -155,7 +155,7 @@ export function ExtSummary({
         />
 
         <ExtMetric
-          label="Unknown sanction status"
+          label={t("pages.tiicohomeExt.ui.unknown_sanction_status")}
           value={summary.sanctions_unknown}
           tone={
             summary.sanctions_unknown > 0
@@ -169,7 +169,7 @@ export function ExtSummary({
         <div className="space-y-5 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">
-              EXT synchronization
+              {t("pages.tiicohomeExt.ui.ext_synchronization")}
             </h2>
 
             <ExtStatus
@@ -180,14 +180,14 @@ export function ExtSummary({
               }
             >
               {synchronization.fresh
-                ? 'Fresh'
-                : 'Stale or unknown'}
+                ? t("pages.tiicohomeExt.ui.fresh")
+                : t("pages.tiicohomeExt.ui.stale_or_unknown")}
             </ExtStatus>
           </div>
 
           {synchronization.sources.length === 0 && (
             <p className="text-sm text-gray-500">
-              No synchronization source reported.
+              {t("pages.tiicohomeExt.ui.no_synchronization_source_reported")}
             </p>
           )}
 
@@ -208,21 +208,21 @@ export function ExtSummary({
                       : 'warning'
                   }
                 >
-                  {source.fresh ? 'Fresh' : 'Stale'}
+                  {source.fresh ? t("pages.tiicohomeExt.ui.fresh") : t("pages.tiicohomeExt.ui.stale")}
                 </ExtStatus>
               </div>
 
               <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="text-gray-500">
-                    Generation
+                    {t("pages.tiicohomeExt.ui.generation")}
                   </dt>
                   <dd>{source.generation}</dd>
                 </div>
 
                 <div>
                   <dt className="text-gray-500">
-                    Last synchronization
+                    {t("pages.tiicohomeExt.ui.last_synchronization")}
                   </dt>
                   <dd>
                     {formatExtDate(source.synced_at)}
@@ -231,7 +231,7 @@ export function ExtSummary({
 
                 <div>
                   <dt className="text-gray-500">
-                    Publisher snapshot
+                    {t("pages.tiicohomeExt.ui.publisher_snapshot")}
                   </dt>
                   <dd>
                     {formatExtDate(source.snapshot_time)}
@@ -240,7 +240,7 @@ export function ExtSummary({
 
                 <div>
                   <dt className="text-gray-500">
-                    Synchronization age
+                    {t("pages.tiicohomeExt.ui.synchronization_age")}
                   </dt>
                   <dd>
                     {formatExtAge(source.age_seconds)}
@@ -255,7 +255,7 @@ export function ExtSummary({
               {source.age_seconds !== null && (
                 <div
                   role="meter"
-                  aria-label="Synchronization age"
+                  aria-label={t("pages.tiicohomeExt.ui.synchronization_age")}
                   aria-valuemin={0}
                   aria-valuemax={
                     synchronization.threshold_seconds
@@ -298,21 +298,21 @@ export function ExtSummary({
         <Card>
           <div className="space-y-4 p-5">
             <h2 className="text-lg font-semibold">
-              Collector and database
+              {t("pages.tiicohomeExt.ui.collector_and_database")}
             </h2>
 
             <div className="flex justify-between gap-3 text-sm">
-              <span>Collector version</span>
+              <span>{t("pages.tiicohomeExt.ui.collector_version")}</span>
               <span>{snapshot.version}</span>
             </div>
 
             <div className="flex justify-between gap-3 text-sm">
-              <span>JSON schema</span>
+              <span>{t("pages.tiicohomeExt.ui.json_schema")}</span>
               <span>{snapshot.schema_version}</span>
             </div>
 
             <div className="flex justify-between gap-3 text-sm">
-              <span>Database integrity</span>
+              <span>{t("pages.tiicohomeExt.ui.database_integrity")}</span>
               <ExtStatus
                 tone={
                   database.integrity_ok === 1
@@ -321,13 +321,13 @@ export function ExtSummary({
                 }
               >
                 {database.integrity_ok === 1
-                  ? 'OK'
-                  : 'Failed'}
+                  ? t("pages.tiicohomeExt.ui.ok")
+                  : t("pages.tiicohomeExt.ui.failed")}
               </ExtStatus>
             </div>
 
             <div className="flex justify-between gap-3 text-sm">
-              <span>Database size</span>
+              <span>{t("pages.tiicohomeExt.ui.database_size")}</span>
               <span>
                 {formatExtBytes(database.size_bytes)}
               </span>
@@ -338,11 +338,11 @@ export function ExtSummary({
         <Card>
           <div className="space-y-4 p-5">
             <h2 className="text-lg font-semibold">
-              RouterOS enforcement
+              {t("pages.tiicohomeExt.ui.routeros_enforcement")}
             </h2>
 
             <div className="flex justify-between gap-3 text-sm">
-              <span>Current RouterOS IPs</span>
+              <span>{t("pages.tiicohomeExt.ui.current_routeros_ips")}</span>
               <span>
                 {formatExtNumber(
                   summary.routeros_current_ips,
@@ -351,26 +351,24 @@ export function ExtSummary({
             </div>
 
             <div className="flex justify-between gap-3 text-sm">
-              <span>Historical verified ADD</span>
+              <span>{t("pages.tiicohomeExt.ui.historical_verified_add")}</span>
               <span>
-                {summary.operations_verified_add}
+                {formatExtNumber(summary.operations_verified_add)}
               </span>
             </div>
 
             <div className="flex justify-between gap-3 text-sm">
-              <span>Total transactions</span>
+              <span>{t("pages.tiicohomeExt.ui.total_transactions")}</span>
               <span>
-                {summary.operations_total}
+                {formatExtNumber(summary.operations_total)}
               </span>
             </div>
 
             <ExtNotice
-              title="Historical records only"
+              title={t("pages.tiicohomeExt.ui.historical_records_only")}
               tone="info"
             >
-              A verified historical ADD operation does
-              not guarantee that an IP address is
-              currently present on the router.
+              {t("pages.tiicohomeExt.ui.a_verified_historical_add_operation_does_not_guarantee_that_an_ip_address_is_currently_present_on_the_router")}
             </ExtNotice>
           </div>
         </Card>

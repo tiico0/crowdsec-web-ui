@@ -5,7 +5,7 @@
  *
  * File          : ExtSanctions.tsx
  * Location      : client/src/components/tiicohome-ext/
- * Version       : 0.1.1
+ * Version       : 0.1.3
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -34,6 +34,13 @@
  * Keep filter values synchronized with shared status contracts.
  *
  * HISTORY
+ * 0.1.3 - 2026-11-29
+ * Preserve numeric pagination properties.
+ * Resolve TypeScript TS2322 errors.
+ *
+ * 0.1.2 - 2026-11-29
+ * Integrate native i18n and presentation settings.
+ *
  * 0.1.1 - 2026-11-29
  * Separate React components and utility exports.
  * Resolve React Fast Refresh lint violations.
@@ -43,6 +50,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * ============================================================================
  */
+
+import { useTiicoHomeExtPresentation } from "../../hooks/useTiicoHomeExtPresentation";
+
 
 import { useMemo, useState } from 'react';
 
@@ -59,11 +69,7 @@ import {
   ExtPagination,
 } from './ExtUi';
 
-import {
-  extInputClass,
-  formatExtDate,
-  type ExtTone,
-} from './extUtils';
+import { extInputClass, type ExtTone } from "./extUtils";
 
 const PAGE_SIZE = 25;
 
@@ -86,6 +92,8 @@ export function ExtSanctions({
 }: {
   sanctions: ExtSanction[];
 }) {
+  const { t, formatExtNumber, formatExtDate } = useTiicoHomeExtPresentation();
+
   const [search, setSearch] = useState('');
 
   const [status, setStatus] =
@@ -140,19 +148,19 @@ export function ExtSanctions({
       <div className="space-y-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">
-            EXT sanctions
+            {t("pages.tiicohomeExt.ui.ext_sanctions")}
           </h2>
 
           <span className="text-sm text-gray-500">
-            {sanctions.length} received
+            {formatExtNumber(sanctions.length)} {' '}{t("pages.tiicohomeExt.ui.received_count_suffix")}
           </span>
         </div>
 
         <div className="flex flex-wrap gap-3">
           <input
             type="search"
-            aria-label="Search sanctions"
-            placeholder="Search IP or sanction ID"
+            aria-label={t("pages.tiicohomeExt.ui.search_sanctions")}
+            placeholder={t("pages.tiicohomeExt.ui.search_ip_or_sanction_id")}
             className={
               extInputClass + ' min-w-48 flex-1'
             }
@@ -164,7 +172,7 @@ export function ExtSanctions({
           />
 
           <select
-            aria-label="Sanction status"
+            aria-label={t("pages.tiicohomeExt.ui.sanction_status")}
             className={extInputClass}
             value={status}
             onChange={event => {
@@ -174,23 +182,23 @@ export function ExtSanctions({
               setPage(1);
             }}
           >
-            <option value="ALL">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="EXPIRED">Expired</option>
-            <option value="REVOKED">Revoked</option>
-            <option value="UNKNOWN">Unknown</option>
+            <option value="ALL">{t("pages.tiicohomeExt.ui.all_statuses")}</option>
+            <option value="ACTIVE">{t("pages.tiicohomeExt.ui.active")}</option>
+            <option value="EXPIRED">{t("pages.tiicohomeExt.ui.expired")}</option>
+            <option value="REVOKED">{t("pages.tiicohomeExt.ui.revoked")}</option>
+            <option value="UNKNOWN">{t("pages.tiicohomeExt.ui.unknown")}</option>
           </select>
         </div>
       </div>
 
       <ExtTable
         headers={[
-          'IP address',
-          'Effective status',
-          'Expiration',
-          'Received',
-          'Generation',
-          'Historical ADD',
+          t("pages.tiicohomeExt.ui.ip_address"),
+          t("pages.tiicohomeExt.ui.effective_status"),
+          t("pages.tiicohomeExt.ui.expiration"),
+          t("pages.tiicohomeExt.ui.received"),
+          t("pages.tiicohomeExt.ui.generation"),
+          t("pages.tiicohomeExt.ui.historical_add"),
         ]}
         empty={visible.length === 0}
       >
@@ -212,7 +220,7 @@ export function ExtSanctions({
               </div>
 
               <div className="text-xs text-gray-500">
-                Revision {sanction.revision}
+                {t("pages.tiicohomeExt.ui.revision")}{' '} {sanction.revision}
               </div>
             </td>
 
@@ -228,7 +236,7 @@ export function ExtSanctions({
               </ExtStatus>
 
               <div className="mt-1 whitespace-nowrap text-xs text-gray-500">
-                Source: {sanction.status}
+                {t("pages.tiicohomeExt.ui.source")}{' '} {sanction.status}
               </div>
             </td>
 
@@ -253,8 +261,8 @@ export function ExtSanctions({
                 }
               >
                 {sanction.historical_add_verified
-                  ? 'Verified'
-                  : 'Not verified'}
+                  ? t("pages.tiicohomeExt.ui.verified")
+                  : t("pages.tiicohomeExt.ui.not_verified")}
               </ExtStatus>
             </td>
           </tr>

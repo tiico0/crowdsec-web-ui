@@ -5,7 +5,7 @@
  *
  * File          : ExtUi.tsx
  * Location      : client/src/components/tiicohome-ext/
- * Version       : 0.1.1
+ * Version       : 0.1.2
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -35,6 +35,9 @@
  * Move translatable labels to native localization resources.
  *
  * HISTORY
+ * 0.1.2 - 2026-11-29
+ * Integrate native i18n and presentation settings.
+ *
  * 0.1.1 - 2026-11-29
  * Separate React components and utility exports.
  * Resolve React Fast Refresh lint violations.
@@ -45,15 +48,14 @@
  * ============================================================================
  */
 
+import { useTiicoHomeExtPresentation } from "../../hooks/useTiicoHomeExtPresentation";
+
+
 import type { ReactNode } from 'react';
 
 import { Card } from '../ui/Card';
 
-import {
-  extButtonClass,
-  formatExtNumber,
-  type ExtTone,
-} from './extUtils';
+import { extButtonClass, type ExtTone } from "./extUtils";
 
 
 const toneClasses: Record<ExtTone, string> = {
@@ -100,6 +102,8 @@ export function ExtMetric({
   description?: string;
   tone?: ExtTone;
 }) {
+  const { formatExtNumber } = useTiicoHomeExtPresentation();
+
   return (
     <Card>
       <div className="space-y-2 p-5">
@@ -174,13 +178,15 @@ export function ExtTable({
   headers,
   children,
   empty,
-  emptyMessage = 'No matching records.',
+  emptyMessage,
 }: {
   headers: string[];
   children: ReactNode;
   empty: boolean;
   emptyMessage?: string;
 }) {
+  const { t } = useTiicoHomeExtPresentation();
+
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
@@ -205,7 +211,7 @@ export function ExtTable({
                 colSpan={headers.length}
                 className="px-4 py-8 text-center text-gray-500"
               >
-                {emptyMessage}
+                {emptyMessage ?? t("pages.tiicohomeExt.ui.no_matching_records")}
               </td>
             </tr>
           ) : children}
@@ -226,6 +232,8 @@ export function ExtPagination({
   pageSize: number;
   onChange: (page: number) => void;
 }) {
+  const { t, formatExtNumber } = useTiicoHomeExtPresentation();
+
   const pages = Math.max(
     1,
     Math.ceil(total / pageSize),
@@ -240,8 +248,8 @@ export function ExtPagination({
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
       <span className="text-gray-500 dark:text-gray-400">
         {total === 0
-          ? '0 records'
-          : `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, total)} / ${total}`}
+          ? t("pages.tiicohomeExt.ui.0_records")
+          : `${formatExtNumber((currentPage - 1) * pageSize + 1)}–${formatExtNumber(Math.min(currentPage * pageSize, total))} / ${formatExtNumber(total)}`}
       </span>
 
       <div className="flex items-center gap-2">
@@ -251,11 +259,11 @@ export function ExtPagination({
           disabled={currentPage <= 1}
           onClick={() => onChange(currentPage - 1)}
         >
-          Previous
+          {t("pages.tiicohomeExt.ui.previous")}
         </button>
 
         <span>
-          {currentPage} / {pages}
+          {formatExtNumber(currentPage)} / {formatExtNumber(pages)}
         </span>
 
         <button
@@ -264,7 +272,7 @@ export function ExtPagination({
           disabled={currentPage >= pages}
           onClick={() => onChange(currentPage + 1)}
         >
-          Next
+          {t("pages.tiicohomeExt.ui.next")}
         </button>
       </div>
     </div>

@@ -1,7 +1,8 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { LayoutDashboard, ShieldAlert, Gavel, ListChecks, Bell, X, Sun, Moon, Monitor, ArrowUpCircle, BarChart3, ChartLine, Menu, PanelLeftClose, Settings as SettingsIcon, LogOut, RefreshCw, ChevronDown, Boxes } from "lucide-react";
+import { LayoutDashboard, ShieldAlert, Gavel, ListChecks, Bell, X, Sun, Moon, Monitor, ArrowUpCircle, BarChart3, ChartLine, Menu, PanelLeftClose, Settings as SettingsIcon, LogOut, RefreshCw, ChevronDown, Boxes, ShieldCheck } from "lucide-react";
 import { Badge } from "./ui/Badge";
 import { useAuth } from "../contexts/AuthContext";
+import { useTiicoHomeExtAvailability } from "../hooks/useTiicoHomeExtAvailability";
 import { useNotificationUnreadCount } from "../contexts/useNotificationUnreadCount";
 import { useRefresh } from "../contexts/useRefresh";
 import { useState, useEffect, useRef } from "react";
@@ -83,6 +84,7 @@ function compareReleaseVersions(left: string, right: string): number {
 
 export function Sidebar({ isOpen, onClose, onToggle, replaceOnNavigate = false, theme, setTheme }: SidebarProps) {
     const { authEnabled, logout, user } = useAuth();
+    const extAvailability = useTiicoHomeExtAvailability();
     const { lastUpdated, refreshSignal, syncStatus, refreshNow } = useRefresh();
     const { unreadCount } = useNotificationUnreadCount();
     const { t } = useI18n();
@@ -172,6 +174,7 @@ export function Sidebar({ isOpen, onClose, onToggle, replaceOnNavigate = false, 
         ...(showAllowlistsNav ? [{ to: "/allowlists", label: "components.sidebar.nav.allowlists", icon: ListChecks }] : []),
         ...(showStatisticsNav ? [{ to: "/statistics", label: "pages.statistics.title", icon: ChartLine }] : []),
         ...(showMetricsNav ? [{ to: "/metrics", label: "components.sidebar.nav.metrics", icon: BarChart3 }] : []),
+        ...(extAvailability === "enabled" ? [{ to: "/tiicohome-ext", label: "components.sidebar.nav.tiicohomeExt", icon: ShieldCheck }] : []),
         { to: "/notifications", label: "components.sidebar.nav.notifications", icon: Bell },
         { to: "/settings", label: "components.sidebar.nav.settings", icon: SettingsIcon },
     ];

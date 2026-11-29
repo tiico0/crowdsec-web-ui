@@ -5,7 +5,7 @@
  *
  * File          : TiicoHomeExt.tsx
  * Location      : client/src/pages/
- * Version       : 0.1.1
+ * Version       : 0.1.3
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -48,6 +48,12 @@
  * Integrate translations and native navigation separately.
  *
  * HISTORY
+ * 0.1.3 - 2026-11-29
+ * Align heading hierarchy with native Layout.
+ *
+ * 0.1.2 - 2026-11-29
+ * Integrate native i18n and presentation settings.
+ *
  * 0.1.1 - 2026-11-29
  * Separate React components and utility exports.
  * Resolve React Fast Refresh lint violations.
@@ -57,6 +63,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * ============================================================================
  */
+
+import { useTiicoHomeExtPresentation } from "../hooks/useTiicoHomeExtPresentation";
+
 
 import { useState } from 'react';
 
@@ -78,12 +87,7 @@ import {
   ExtStatus,
 } from '../components/tiicohome-ext/ExtUi';
 
-import {
-  extButtonClass,
-  formatExtAge,
-  formatExtDate,
-  type ExtTone,
-} from '../components/tiicohome-ext/extUtils';
+import { extButtonClass, type ExtTone } from "../components/tiicohome-ext/extUtils";
 
 import {
   ExtSummary,
@@ -113,19 +117,19 @@ const tabs: {
 }[] = [
   {
     id: 'summary',
-    label: 'Summary',
+    label: "pages.tiicohomeExt.ui.summary",
   },
   {
     id: 'sanctions',
-    label: 'Sanctions',
+    label: "pages.tiicohomeExt.ui.sanctions",
   },
   {
     id: 'operations',
-    label: 'Transactions',
+    label: "pages.tiicohomeExt.ui.transactions",
   },
   {
     id: 'services',
-    label: 'Services',
+    label: "pages.tiicohomeExt.ui.services",
   },
 ];
 
@@ -138,44 +142,44 @@ const availabilityStates: Record<
   }
 > = {
   AVAILABLE: {
-    label: 'Available',
+    label: "pages.tiicohomeExt.ui.available",
     message:
-      'Validated collector snapshot available.',
+      "pages.tiicohomeExt.ui.validated_collector_snapshot_available",
     tone: 'success',
   },
 
   DISABLED: {
-    label: 'Disabled',
+    label: "pages.tiicohomeExt.ui.disabled",
     message:
-      'The EXT module is disabled in the server configuration.',
+      "pages.tiicohomeExt.ui.the_ext_module_is_disabled_in_the_server_configuration",
     tone: 'neutral',
   },
 
   MISSING: {
-    label: 'Snapshot missing',
+    label: "pages.tiicohomeExt.ui.snapshot_missing",
     message:
-      'The collector snapshot has not been published or is missing.',
+      "pages.tiicohomeExt.ui.the_collector_snapshot_has_not_been_published_or_is_missing",
     tone: 'warning',
   },
 
   INVALID: {
-    label: 'Invalid snapshot',
+    label: "pages.tiicohomeExt.ui.invalid_snapshot",
     message:
-      'The collector snapshot failed validation.',
+      "pages.tiicohomeExt.ui.the_collector_snapshot_failed_validation",
     tone: 'danger',
   },
 
   STALE: {
-    label: 'Stale snapshot',
+    label: "pages.tiicohomeExt.ui.stale_snapshot",
     message:
-      'The collector snapshot exceeds its maximum allowed age.',
+      "pages.tiicohomeExt.ui.the_collector_snapshot_exceeds_its_maximum_allowed_age",
     tone: 'warning',
   },
 
   UNAVAILABLE: {
-    label: 'Unavailable',
+    label: "pages.tiicohomeExt.ui.unavailable",
     message:
-      'The collector snapshot cannot currently be accessed.',
+      "pages.tiicohomeExt.ui.the_collector_snapshot_cannot_currently_be_accessed",
     tone: 'danger',
   },
 };
@@ -185,29 +189,43 @@ function requestErrorMessage(
 ): string {
   switch (code) {
     case 'UNAUTHORIZED':
-      return 'Your session is no longer valid.';
+      return "pages.tiicohomeExt.ui.your_session_is_no_longer_valid";
 
     case 'AUTH_REQUIRED':
-      return 'Dashboard authentication must be enabled.';
+      return "pages.tiicohomeExt.ui.dashboard_authentication_must_be_enabled";
 
     case 'PASSWORD_CHANGE_REQUIRED':
-      return 'Change your password before accessing EXT.';
+      return "pages.tiicohomeExt.ui.change_your_password_before_accessing_ext";
 
     case 'FORBIDDEN':
-      return 'Access to EXT has been denied.';
+      return "pages.tiicohomeExt.ui.access_to_ext_has_been_denied";
 
     case 'TIMEOUT':
-      return 'The EXT request exceeded its timeout.';
+      return "pages.tiicohomeExt.ui.the_ext_request_exceeded_its_timeout";
 
     case 'NETWORK_ERROR':
-      return 'The EXT API could not be reached.';
+      return "pages.tiicohomeExt.ui.the_ext_api_could_not_be_reached";
+
+    case 'CONFIGURATION_INVALID':
+      return "pages.tiicohomeExt.ui.the_ext_configuration_is_invalid";
+
+    case 'SERVER_ERROR':
+      return "pages.tiicohomeExt.ui.the_ext_server_returned_an_error";
+
+    case 'INVALID_RESPONSE':
+      return "pages.tiicohomeExt.ui.the_ext_api_returned_an_invalid_response";
+
+    case 'HTTP_ERROR':
+      return "pages.tiicohomeExt.ui.the_ext_http_request_failed";
 
     default:
-      return 'The EXT API returned an unexpected error.';
+      return "pages.tiicohomeExt.ui.the_ext_api_returned_an_unexpected_error";
   }
 }
 
 export function TiicoHomeExt() {
+  const { t, formatExtDate, formatExtAge } = useTiicoHomeExtPresentation();
+
   const [tab, setTab] =
     useState<ExtTab>('summary');
 
@@ -241,12 +259,12 @@ export function TiicoHomeExt() {
             />
 
             <div>
-              <h1 className="text-2xl font-semibold">
+              <h2 className="text-2xl font-semibold">
                 CrowdSec EXT
-              </h1>
+              </h2>
 
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                External sanctions and enforcement monitoring
+                {t("pages.tiicohomeExt.ui.external_sanctions_and_enforcement_monitoring")}
               </p>
             </div>
           </div>
@@ -275,8 +293,8 @@ export function TiicoHomeExt() {
             />
 
             {refreshing
-              ? 'Refreshing…'
-              : 'Refresh'}
+              ? t("pages.tiicohomeExt.ui.refreshing")
+              : t("pages.tiicohomeExt.ui.refresh")}
           </button>
         </div>
 
@@ -284,18 +302,18 @@ export function TiicoHomeExt() {
           aria-live="polite"
           className="flex flex-wrap items-center gap-3 text-sm"
         >
-          <ExtStatus>Read-only</ExtStatus>
+          <ExtStatus>{t("pages.tiicohomeExt.ui.read_only")}</ExtStatus>
 
           {availability && !error && (
             <ExtStatus tone={availability.tone}>
-              {availability.label}
+              {t(availability.label)}
             </ExtStatus>
           )}
 
           {response?.snapshot_age_seconds !== null &&
             response?.snapshot_age_seconds !== undefined && (
               <span className="text-gray-500">
-                Snapshot age at fetch:
+                {t("pages.tiicohomeExt.ui.snapshot_age_at_fetch")}
                 {' '}
                 {formatExtAge(
                   response.snapshot_age_seconds,
@@ -305,7 +323,7 @@ export function TiicoHomeExt() {
 
           {lastFetchedAt !== null && (
             <span className="text-gray-500">
-              Last fetch:
+              {t("pages.tiicohomeExt.ui.last_fetch")}
               {' '}
               {formatExtDate(lastFetchedAt)}
             </span>
@@ -315,8 +333,8 @@ export function TiicoHomeExt() {
 
       {loading && (
         <div role="status">
-          <ExtNotice title="Loading EXT snapshot">
-            Connecting to the authenticated EXT API.
+          <ExtNotice title={t("pages.tiicohomeExt.ui.loading_ext_snapshot")}>
+            {t("pages.tiicohomeExt.ui.connecting_to_the_authenticated_ext_api")}
           </ExtNotice>
         </div>
       )}
@@ -324,10 +342,10 @@ export function TiicoHomeExt() {
       {error && (
         <div role="alert">
           <ExtNotice
-            title="EXT request failed"
+            title={t("pages.tiicohomeExt.ui.ext_request_failed")}
             tone="danger"
           >
-            {requestErrorMessage(error)}
+            {t(requestErrorMessage(error))}
           </ExtNotice>
         </div>
       )}
@@ -337,10 +355,10 @@ export function TiicoHomeExt() {
         availability &&
         response?.availability !== 'AVAILABLE' && (
           <ExtNotice
-            title={availability.label}
+            title={t(availability.label)}
             tone={availability.tone}
           >
-            {availability.message}
+            {t(availability.message)}
           </ExtNotice>
         )}
 
@@ -348,7 +366,7 @@ export function TiicoHomeExt() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500 dark:text-gray-400">
             <span>
-              Snapshot:
+              {t("pages.tiicohomeExt.ui.snapshot")}
               {' '}
               {formatExtDate(
                 snapshot.timestamp_iso,
@@ -356,14 +374,14 @@ export function TiicoHomeExt() {
             </span>
 
             <span>
-              Collector {snapshot.version}
+              {t("pages.tiicohomeExt.ui.collector")}{' '} {snapshot.version}
               {' · '}
-              Schema {snapshot.schema_version}
+              {t("pages.tiicohomeExt.ui.schema")}{' '} {snapshot.schema_version}
             </span>
           </div>
 
           <nav
-            aria-label="EXT dashboard sections"
+            aria-label={t("pages.tiicohomeExt.ui.ext_dashboard_sections")}
             className="flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-700"
           >
             {tabs.map(item => (
@@ -383,7 +401,7 @@ export function TiicoHomeExt() {
                   )
                 }
               >
-                {item.label}
+                {t(item.label)}
               </button>
             ))}
           </nav>
@@ -413,9 +431,9 @@ export function TiicoHomeExt() {
       <footer className="border-t border-gray-200 pt-4 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
         TiicoHome CrowdSec EXT V0.1.0
         {' · '}
-        Read-only monitoring
+        {t("pages.tiicohomeExt.ui.read_only_monitoring")}
         {' · '}
-        Automatic refresh every 60 seconds while enabled
+        {t("pages.tiicohomeExt.ui.automatic_refresh_every_60_seconds_while_enabled")}
       </footer>
     </div>
   );

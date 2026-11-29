@@ -75,6 +75,8 @@ export function Layout() {
                 return t('pages.allowlists.title');
             case '/metrics':
                 return t('pages.metrics.title');
+            case '/tiicohome-ext':
+                return t('components.sidebar.nav.tiicohomeExt');
             case '/notifications':
                 return t('pages.notifications.title');
             case '/settings':

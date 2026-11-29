@@ -5,7 +5,7 @@
  *
  * File          : extUtils.ts
  * Location      : client/src/components/tiicohome-ext/
- * Version       : 0.1.0
+ * Version       : 0.1.1
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -45,6 +45,9 @@
  * Keep non-component exports outside React component files.
  *
  * HISTORY
+ * 0.1.1 - 2026-11-29
+ * Integrate native i18n and presentation settings.
+ *
  * ----------------------------------------------------------------------------
  * 0.1.0 - 2026-11-29
  * Initial extraction from EXT presentation components.
@@ -72,14 +75,19 @@ export const extButtonClass =
 
 export function formatExtNumber(
   value: number | null,
+  language = 'en',
+  unknown = 'Not measured',
 ): string {
   return value === null
-    ? 'Not measured'
-    : new Intl.NumberFormat().format(value);
+    ? unknown
+    : new Intl.NumberFormat(language).format(value);
 }
 
 export function formatExtDate(
   value: string | number | null,
+  formatter: (value: Date) => string =
+    date => date.toLocaleString(),
+  unknown = 'Unknown',
 ): string {
   if (value === null) {
     return '—';
@@ -88,45 +96,71 @@ export function formatExtDate(
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
-    return 'Unknown';
+    return unknown;
   }
 
-  return date.toLocaleString();
+  return formatter(date);
 }
 
 export function formatExtAge(
   seconds: number | null,
+  language = 'en',
+  unknown = 'Unknown',
 ): string {
-  if (seconds === null) {
-    return 'Unknown';
+  if (
+    seconds === null ||
+    !Number.isFinite(seconds) ||
+    seconds < 0
+  ) {
+    return unknown;
   }
 
-  if (seconds < 60) {
-    return `${seconds}s`;
+  const formatUnit = (
+    value: number,
+    unit: 'second' | 'minute' | 'hour',
+  ) => new Intl.NumberFormat(language, {
+    style: 'unit',
+    unit,
+    unitDisplay: 'short',
+  }).format(value);
+
+  const total = Math.floor(seconds);
+
+  if (total < 60) {
+    return formatUnit(total, 'second');
   }
 
-  const minutes = Math.floor(seconds / 60);
-  const remaining = seconds % 60;
+  const minutes = Math.floor(total / 60);
 
   if (minutes < 60) {
-    return `${minutes}m ${remaining}s`;
+    return [
+      formatUnit(minutes, 'minute'),
+      formatUnit(total % 60, 'second'),
+    ].join(' ');
   }
 
-  const hours = Math.floor(minutes / 60);
-
-  return `${hours}h ${minutes % 60}m`;
+  return [
+    formatUnit(Math.floor(minutes / 60), 'hour'),
+    formatUnit(minutes % 60, 'minute'),
+  ].join(' ');
 }
 
 export function formatExtBytes(
   bytes: number,
+  language = 'en',
 ): string {
+  const format = (value: number) =>
+    new Intl.NumberFormat(language, {
+      maximumFractionDigits: 1,
+    }).format(value);
+
   if (bytes < 1024) {
-    return `${bytes} B`;
+    return format(bytes) + ' B';
   }
 
   if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KiB`;
+    return format(bytes / 1024) + ' KiB';
   }
 
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+  return format(bytes / (1024 * 1024)) + ' MiB';
 }

@@ -5,7 +5,7 @@
  *
  * File          : routes.ts
  * Location      : server/tiicohome-ext/
- * Version       : 0.1.0
+ * Version       : 0.1.1
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -16,13 +16,14 @@
  * DESCRIPTION
  * ----------------------------------------------------------------------------
  * Register authenticated, read-only HTTP routes exposing
- * validated EXT collector snapshots.
+ * EXT module activation and validated collector snapshots.
  *
  * OBJECTIVES
  * ----------------------------------------------------------------------------
  * - Reuse native dashboard authentication.
  * - Require authentication even when globally disabled.
  * - Support the configured application base path.
+ * - Expose module activation without reading snapshots.
  * - Expose normalized snapshot availability states.
  * - Prevent HTTP caching of security information.
  * - Isolate invalid EXT configuration from the main application.
@@ -51,6 +52,7 @@
  * Registered once during application initialization.
  *
  * GET <basePath>/api/tiicohome/ext
+ * GET <basePath>/api/tiicohome/ext/status
  *
  * SUPERVISION
  * ----------------------------------------------------------------------------
@@ -60,9 +62,9 @@
  *
  * SECURITY
  * ----------------------------------------------------------------------------
- * Mandatory native authentication.
- * No authorization bypass when dashboard authentication is disabled.
- * Administrator and read-only users may consult snapshots.
+ * Mandatory native authentication on both endpoints.
+ * No authorization bypass when authentication is disabled.
+ * Administrator and read-only users may consult EXT.
  * No mutation routes.
  * No direct database or RouterOS access.
  * No client-controlled filesystem paths.
@@ -71,11 +73,16 @@
  *
  * MAINTENANCE
  * ----------------------------------------------------------------------------
- * Review compatibility when upstream authentication interfaces evolve.
+ * Review upstream authentication compatibility.
  * Keep route behavior synchronized with shared API contracts.
+ * The status endpoint must never read the snapshot.
  *
  * HISTORY
  * ----------------------------------------------------------------------------
+ * 0.1.1 - 2026-11-29
+ * Add lightweight authenticated module status endpoint.
+ * Share authentication and cache protection middleware.
+ *
  * 0.1.0 - 2026-11-29
  * Initial authenticated EXT API endpoint.
  *
@@ -83,9 +90,15 @@
  * ============================================================================
  */
 
-import type { Hono } from 'hono';
+import type {
+  Hono,
+  Context,
+  Next,
+} from 'hono';
 
-import type { DashboardAuth } from '../app-auth';
+import type {
+  DashboardAuth,
+} from '../app-auth';
 
 import {
   loadExtConfig,
@@ -111,6 +124,68 @@ export interface ExtRouteOptions {
 export const EXT_API_PATH =
   '/api/tiicohome/ext';
 
+export const EXT_STATUS_API_PATH =
+  `${EXT_API_PATH}/status`;
+
+function setNoCache(
+  context: Context,
+): void {
+  context.header(
+    'Cache-Control',
+    'private, no-store, max-age=0',
+  );
+
+  context.header(
+    'Pragma',
+    'no-cache',
+  );
+
+  context.header(
+    'Expires',
+    '0',
+  );
+}
+
+async function noCache(
+  context: Context,
+  next: Next,
+): Promise<void> {
+  setNoCache(context);
+
+  await next();
+
+  setNoCache(context);
+}
+
+function configurationError(
+  context: Context,
+) {
+  return context.json(
+    {
+      error: 'EXT module unavailable',
+      code: 'EXT_CONFIGURATION_INVALID',
+    },
+    503,
+  );
+}
+
+function methodNotAllowed(
+  context: Context,
+) {
+  context.header(
+    'Allow',
+    'GET, HEAD',
+  );
+
+  return context.json(
+    {
+      error: 'Method not allowed',
+      code: 'EXT_METHOD_NOT_ALLOWED',
+    },
+    405,
+  );
+}
+
 export function registerExtRoutes(
   options: ExtRouteOptions,
 ): void {
@@ -124,6 +199,9 @@ export function registerExtRoutes(
   const routePath =
     `${basePath}${EXT_API_PATH}`;
 
+  const statusPath =
+    `${basePath}${EXT_STATUS_API_PATH}`;
+
   let config: ExtModuleConfig | null = null;
 
   try {
@@ -134,80 +212,62 @@ export function registerExtRoutes(
     );
   }
 
+  async function requireAuth(
+    context: Context,
+    next: Next,
+  ) {
+    if (!auth.enabled) {
+      return context.json(
+        {
+          error: 'Authentication required',
+          code: 'EXT_AUTH_REQUIRED',
+        },
+        403,
+      );
+    }
+
+    return auth.ensureAuth(
+      context,
+      next,
+    );
+  }
+
   /*
-   * Apply cache restrictions to successful responses
-   * and authentication or configuration errors.
+   * Cache protection applies to both endpoints,
+   * including authentication and configuration errors.
    */
-  app.use(
-    routePath,
-    async (context, next) => {
-      context.header(
-        'Cache-Control',
-        'private, no-store, max-age=0',
-      );
+  app.use(routePath, noCache);
+  app.use(statusPath, noCache);
 
-      context.header(
-        'Pragma',
-        'no-cache',
-      );
+  /*
+   * Lightweight feature discovery.
+   * Does not access the snapshot or filesystem.
+   */
+  app.get(
+    statusPath,
+    requireAuth,
 
-      context.header(
-        'Expires',
-        '0',
-      );
+    context => {
+      if (!config) {
+        return configurationError(context);
+      }
 
-      await next();
-
-      context.header(
-        'Cache-Control',
-        'private, no-store, max-age=0',
-      );
-
-      context.header(
-        'Pragma',
-        'no-cache',
-      );
-
-      context.header(
-        'Expires',
-        '0',
-      );
+      return context.json({
+        enabled: config.enabled,
+      });
     },
   );
 
   /*
-   * Read-only endpoint.
-   * Native authentication is mandatory.
+   * Read-only snapshot endpoint.
    */
   app.get(
     routePath,
-
-    async (context, next) => {
-      if (!auth.enabled) {
-        return context.json(
-          {
-            error: 'Authentication required',
-            code: 'EXT_AUTH_REQUIRED',
-          },
-          403,
-        );
-      }
-
-      return auth.ensureAuth(
-        context,
-        next,
-      );
-    },
+    requireAuth,
 
     async context => {
       if (!config) {
-        return context.json(
-          {
-            error: 'EXT module unavailable',
-            code: 'EXT_CONFIGURATION_INVALID',
-          },
-          503,
-        );
+        return configurationError(context);
       }
 
       try {
@@ -232,22 +292,16 @@ export function registerExtRoutes(
   );
 
   /*
-   * Explicitly reject unsupported methods.
-   * This also prevents the application SPA fallback
-   * from handling mutation requests to this endpoint.
+   * Prevent unsupported methods from reaching
+   * the SPA fallback.
    */
   app.all(
     routePath,
-    context => {
-      context.header('Allow', 'GET, HEAD');
+    methodNotAllowed,
+  );
 
-      return context.json(
-        {
-          error: 'Method not allowed',
-          code: 'EXT_METHOD_NOT_ALLOWED',
-        },
-        405,
-      );
-    },
+  app.all(
+    statusPath,
+    methodNotAllowed,
   );
 }

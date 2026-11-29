@@ -5,7 +5,7 @@
  *
  * File          : ExtOperations.tsx
  * Location      : client/src/components/tiicohome-ext/
- * Version       : 0.1.1
+ * Version       : 0.1.3
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -34,6 +34,13 @@
  * Preserve support for all transaction actions and statuses.
  *
  * HISTORY
+ * 0.1.3 - 2026-11-29
+ * Preserve numeric pagination properties.
+ * Resolve TypeScript TS2322 errors.
+ *
+ * 0.1.2 - 2026-11-29
+ * Integrate native i18n and presentation settings.
+ *
  * 0.1.1 - 2026-11-29
  * Separate React components and utility exports.
  * Resolve React Fast Refresh lint violations.
@@ -43,6 +50,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * ============================================================================
  */
+
+import { useTiicoHomeExtPresentation } from "../../hooks/useTiicoHomeExtPresentation";
+
 
 import { useMemo, useState } from 'react';
 
@@ -62,11 +72,7 @@ import {
   ExtPagination,
 } from './ExtUi';
 
-import {
-  extInputClass,
-  formatExtDate,
-  type ExtTone,
-} from './extUtils';
+import { extInputClass, type ExtTone } from "./extUtils";
 
 const PAGE_SIZE = 25;
 
@@ -85,6 +91,8 @@ export function ExtOperations({
 }: {
   snapshot: ExtValidSnapshot;
 }) {
+  const { t, formatExtNumber, formatExtDate } = useTiicoHomeExtPresentation();
+
   const [search, setSearch] = useState('');
 
   const [action, setAction] =
@@ -150,19 +158,19 @@ export function ExtOperations({
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <ExtMetric
-          label="Total transactions"
-          value={snapshot.summary.operations_total}
+          label={t("pages.tiicohomeExt.ui.total_transactions")}
+          value={formatExtNumber(snapshot.summary.operations_total)}
         />
 
         <ExtMetric
-          label="Historical verified ADD"
+          label={t("pages.tiicohomeExt.ui.historical_verified_add")}
           value={
             snapshot.summary.operations_verified_add
           }
         />
 
         <ExtMetric
-          label="Unresolved transactions"
+          label={t("pages.tiicohomeExt.ui.unresolved_transactions")}
           value={
             snapshot.summary.operations_unresolved
           }
@@ -174,29 +182,28 @@ export function ExtOperations({
         />
 
         <ExtMetric
-          label="Exported transactions"
-          value={snapshot.operations_exported}
+          label={t("pages.tiicohomeExt.ui.exported_transactions")}
+          value={formatExtNumber(snapshot.operations_exported)}
         />
       </div>
 
       {snapshot.operations_truncated && (
         <ExtNotice
-          title="Transaction history is truncated"
+          title={t("pages.tiicohomeExt.ui.transaction_history_is_truncated")}
           tone="warning"
         >
-          Showing the latest
-          {' '}{snapshot.operations_exported}
-          {' '}of
-          {' '}{snapshot.summary.operations_total}
-          {' '}transactions. Aggregate counters
-          include the complete recorded history.
+          {t("pages.tiicohomeExt.ui.showing_the_latest")}
+          {' '}{formatExtNumber(snapshot.operations_exported)}
+          {' '}{t("pages.tiicohomeExt.ui.of")}
+          {' '}{formatExtNumber(snapshot.summary.operations_total)}
+          {' '}{t("pages.tiicohomeExt.ui.transactions_aggregate_counters_include_the_complete_recorded_history")}
         </ExtNotice>
       )}
 
       <Card>
         <div className="space-y-3 p-5">
           <h2 className="text-lg font-semibold">
-            Transaction counters
+            {t("pages.tiicohomeExt.ui.transaction_counters")}
           </h2>
 
           <div className="flex flex-wrap gap-3">
@@ -216,14 +223,14 @@ export function ExtOperations({
                 </ExtStatus>
 
                 <span className="font-semibold">
-                  {group.count}
+                  {formatExtNumber(group.count)}
                 </span>
               </div>
             ))}
 
             {snapshot.operation_counts.length === 0 && (
               <span className="text-sm text-gray-500">
-                No recorded transactions.
+                {t("pages.tiicohomeExt.ui.no_recorded_transactions")}
               </span>
             )}
           </div>
@@ -233,14 +240,14 @@ export function ExtOperations({
       <Card>
         <div className="space-y-3 p-5">
           <h2 className="text-lg font-semibold">
-            Enforcement transactions
+            {t("pages.tiicohomeExt.ui.enforcement_transactions")}
           </h2>
 
           <div className="flex flex-wrap gap-3">
             <input
               type="search"
-              aria-label="Search transactions"
-              placeholder="Search IP or operation ID"
+              aria-label={t("pages.tiicohomeExt.ui.search_transactions")}
+              placeholder={t("pages.tiicohomeExt.ui.search_ip_or_operation_id")}
               value={search}
               className={
                 extInputClass + ' min-w-48 flex-1'
@@ -252,7 +259,7 @@ export function ExtOperations({
             />
 
             <select
-              aria-label="Operation action"
+              aria-label={t("pages.tiicohomeExt.ui.operation_action")}
               className={extInputClass}
               value={action}
               onChange={event => {
@@ -263,14 +270,14 @@ export function ExtOperations({
                 setPage(1);
               }}
             >
-              <option value="ALL">All actions</option>
+              <option value="ALL">{t("pages.tiicohomeExt.ui.all_actions")}</option>
               <option value="ADD">ADD</option>
               <option value="UPDATE">UPDATE</option>
               <option value="REMOVE">REMOVE</option>
             </select>
 
             <select
-              aria-label="Operation status"
+              aria-label={t("pages.tiicohomeExt.ui.operation_status")}
               className={extInputClass}
               value={status}
               onChange={event => {
@@ -281,25 +288,25 @@ export function ExtOperations({
                 setPage(1);
               }}
             >
-              <option value="ALL">All statuses</option>
-              <option value="VERIFIED">Verified</option>
-              <option value="IN_FLIGHT">In flight</option>
-              <option value="UNCERTAIN">Uncertain</option>
-              <option value="REFUSED">Refused</option>
+              <option value="ALL">{t("pages.tiicohomeExt.ui.all_statuses")}</option>
+              <option value="VERIFIED">{t("pages.tiicohomeExt.ui.verified")}</option>
+              <option value="IN_FLIGHT">{t("pages.tiicohomeExt.ui.in_flight")}</option>
+              <option value="UNCERTAIN">{t("pages.tiicohomeExt.ui.uncertain")}</option>
+              <option value="REFUSED">{t("pages.tiicohomeExt.ui.refused")}</option>
             </select>
           </div>
         </div>
 
         <ExtTable
           headers={[
-            'ID',
-            'IP address',
-            'Action',
-            'Status',
-            'Generation',
-            'Desired expiration',
-            'Created',
-            'Updated',
+            t("pages.tiicohomeExt.ui.id"),
+            t("pages.tiicohomeExt.ui.ip_address"),
+            t("pages.tiicohomeExt.ui.action"),
+            t("pages.tiicohomeExt.ui.status"),
+            t("pages.tiicohomeExt.ui.generation"),
+            t("pages.tiicohomeExt.ui.desired_expiration"),
+            t("pages.tiicohomeExt.ui.created"),
+            t("pages.tiicohomeExt.ui.updated"),
           ]}
           empty={visible.length === 0}
         >
@@ -362,11 +369,10 @@ export function ExtOperations({
       </Card>
 
       <ExtNotice
-        title="Read-only transaction history"
+        title={t("pages.tiicohomeExt.ui.read_only_transaction_history")}
         tone="info"
       >
-        Historical verification does not constitute
-        a live measurement of RouterOS address lists.
+        {t("pages.tiicohomeExt.ui.historical_verification_does_not_constitute_a_live_measurement_of_routeros_address_lists")}
       </ExtNotice>
     </div>
   );
