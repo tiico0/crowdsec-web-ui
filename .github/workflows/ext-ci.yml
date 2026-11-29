@@ -1,0 +1,459 @@
+# ============================================================================
+# TiicoHome - CrowdSec EXT - Continuous Integration
+# ============================================================================
+#
+# File          : ext-ci.yml
+# Location      : .github/workflows/
+# Version       : 0.1.1
+# Date          : 2026-11-29
+# Author        : tiico0
+#
+# Component     : CrowdSec Web UI - EXT integration
+# Target        : EXT GUI V0.1.0
+# Upstream      : CrowdSec Web UI 2026.11.12
+#
+# DESCRIPTION
+# ----------------------------------------------------------------------------
+# Dedicated continuous integration workflow for CrowdSec EXT.
+#
+# OBJECTIVES
+# ----------------------------------------------------------------------------
+# - Preserve upstream project verification.
+# - Enforce EXT backend and frontend coverage thresholds.
+# - Enforce EXT static analysis requirements.
+# - Validate dependency installation using the frozen lockfile.
+# - Build and qualify native Linux ARM64 packages.
+#
+# DEPENDENCIES
+# ----------------------------------------------------------------------------
+# GitHub Actions hosted Linux runner.
+# Node.js 24.22.2.
+# pnpm 12.16.1.
+# Existing repository dependencies.
+#
+# EXECUTION
+# ----------------------------------------------------------------------------
+# Automatically triggered by pushes to feature/crowdsec-ext.
+# Manual execution when available through GitHub Actions.
+#
+# SUPERVISION
+# ----------------------------------------------------------------------------
+# Every qualification step must succeed.
+# EXT coverage thresholds:
+#   Lines      : 90 percent.
+#   Statements : 90 percent.
+#   Functions  : 90 percent.
+#   Branches   : 80 percent.
+#
+# SECURITY
+# ----------------------------------------------------------------------------
+# Read-only repository permissions.
+# No deployment credentials.
+# No private infrastructure access.
+# No registry publication.
+# No persistent checkout credentials.
+# External actions pinned to upstream commit references.
+#
+# MAINTENANCE
+# ----------------------------------------------------------------------------
+# Keep Node.js and pnpm aligned with package.json.
+# Preserve upstream workflows and coverage thresholds.
+# Review action commit references during upstream upgrades.
+#
+# HISTORY
+# ----------------------------------------------------------------------------
+# 0.1.1 - 2026-11-29
+# Add native Linux ARM64 build and artifact qualification.
+#
+# 0.1.0 - 2026-11-29
+# Initial dedicated EXT continuous integration workflow.
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+# ============================================================================
+
+name: CrowdSec EXT CI
+
+on:
+  push:
+    branches:
+      - feature/crowdsec-ext
+
+  pull_request:
+    branches:
+      - feature/crowdsec-ext
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ext-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+
+jobs:
+  qualification:
+    name: EXT qualification
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.22.2
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+
+      - name: Verify build environment
+        run: |
+          set -euo pipefail
+
+          node --version
+          pnpm --version
+          uname -sm
+
+          test "$(node --version)" = "v24.22.2"
+          test "$(pnpm --version)" = "12.16.1"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify native dependencies
+        run: pnpm run ensure:native-deps
+
+      - name: Verify upstream project
+        run: pnpm run verify
+
+      - name: Verify EXT static analysis
+        run: pnpm run lint:ext
+
+      - name: Verify EXT coverage
+        run: pnpm run coverage:ext
+
+      - name: Generate qualification summary
+        run: |
+          node --input-type=module <<'JS'
+          import {
+            readFileSync,
+            appendFileSync,
+          } from 'node:fs';
+
+          const reports = [
+            ['Backend EXT', 'coverage/ext-server/coverage-summary.json'],
+            ['Frontend EXT', 'coverage/ext-client/coverage-summary.json'],
+          ];
+
+          const metrics = [
+            ['Lines', 'lines', 90],
+            ['Branches', 'branches', 80],
+            ['Functions', 'functions', 90],
+            ['Statements', 'statements', 90],
+          ];
+
+          const summary = [
+            '# CrowdSec EXT qualification',
+            '',
+            `Commit: ${process.env.GITHUB_SHA}`,
+            '',
+            '| Component | Metric | Coverage | Minimum | Status |',
+            '|---|---|---:|---:|---|',
+          ];
+
+          let failed = false;
+
+          for (const [component, file] of reports) {
+            const report = JSON.parse(
+              readFileSync(file, 'utf8'),
+            );
+
+            for (const [label, key, threshold] of metrics) {
+              const value = report.total[key].pct;
+              const valid = Number.isFinite(value) &&
+                value >= threshold;
+
+              failed ||= !valid;
+
+              summary.push(
+                `| ${component} | ${label} | ` +
+                `${value}% | ${threshold}% | ` +
+                `${valid ? 'PASS' : 'FAIL'} |`,
+              );
+            }
+          }
+
+          summary.push(
+            '',
+            'Upstream verification: PASS',
+            '',
+            'EXT static analysis: PASS',
+            '',
+          );
+
+          const output = summary.join('\n');
+
+          console.log(output);
+
+          appendFileSync(
+            process.env.GITHUB_STEP_SUMMARY,
+            output + '\n',
+          );
+
+          if (failed) {
+            process.exitCode = 1;
+          }
+          JS
+
+      - name: Verify repository integrity
+        run: |
+          git diff --check
+          git diff --exit-code
+
+          test -z "$(git status --porcelain)"
+
+
+  native-arm64:
+    name: Native Linux ARM64 build
+
+    needs:
+      - qualification
+
+    if: github.event_name != 'pull_request'
+
+    runs-on: ubuntu-24.04-arm
+
+    timeout-minutes: 45
+
+    env:
+      EXT_VERSION: '0.1.0'
+
+    steps:
+      - name: Checkout qualified source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Verify native ARM64 runner
+        run: |
+          set -euo pipefail
+
+          uname -sm
+          docker --version
+          docker buildx version
+
+          test "$(uname -s)" = "Linux"
+          test "$(uname -m)" = "aarch64"
+
+          df -h
+
+      - name: Prepare build metadata
+        run: |
+          set -euo pipefail
+
+          SOURCE_COMMIT="$(git rev-parse HEAD)"
+          SHORT_COMMIT="${SOURCE_COMMIT:0:8}"
+
+          echo "SOURCE_COMMIT=$SOURCE_COMMIT" >> "$GITHUB_ENV"
+          echo "VITE_COMMIT_HASH=$SHORT_COMMIT" >> "$GITHUB_ENV"
+
+          echo "VITE_BUILD_DATE=$(date -u +'%Y-%m-%d')" \
+            >> "$GITHUB_ENV"
+
+          echo "VITE_VERSION=2026.11.12-ext-${EXT_VERSION}" \
+            >> "$GITHUB_ENV"
+
+          echo "VITE_REPO_URL=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            >> "$GITHUB_ENV"
+
+          echo "VITE_BRANCH=${GITHUB_REF_NAME}" \
+            >> "$GITHUB_ENV"
+
+      - name: Build native Debian ARM64 archive
+        run: |
+          set -euo pipefail
+
+          OUTPUT="${RUNNER_TEMP}/ext-native"
+
+          mkdir -p "$OUTPUT"
+
+          docker buildx build \
+            --platform linux/arm64 \
+            --file Dockerfile.ext-native \
+            --target artifact \
+            --build-arg EXT_VERSION="$EXT_VERSION" \
+            --build-arg SOURCE_COMMIT="$SOURCE_COMMIT" \
+            --build-arg VITE_VERSION="$VITE_VERSION" \
+            --build-arg VITE_COMMIT_HASH="$VITE_COMMIT_HASH" \
+            --build-arg VITE_BUILD_DATE="$VITE_BUILD_DATE" \
+            --build-arg VITE_REPO_URL="$VITE_REPO_URL" \
+            --build-arg VITE_BRANCH="$VITE_BRANCH" \
+            --output "type=local,dest=$OUTPUT" \
+            --progress plain \
+            .
+
+      - name: Verify native archive
+        run: |
+          set -euo pipefail
+
+          cd "${RUNNER_TEMP}/ext-native"
+
+          PACKAGE="crowdsec-web-ui-ext-v${EXT_VERSION}-linux-arm64"
+
+          test -s "${PACKAGE}.tar.gz"
+          test -s "${PACKAGE}.tar.gz.sha256"
+
+          sha256sum -c "${PACKAGE}.tar.gz.sha256"
+
+          tar -xOzf "${PACKAGE}.tar.gz" \
+            "${PACKAGE}/BUILD-MANIFEST.json" \
+            > BUILD-MANIFEST.json
+
+          python3 - <<'MANIFEST'
+          import json
+          import os
+
+          with open("BUILD-MANIFEST.json", encoding="utf-8") as stream:
+              manifest = json.load(stream)
+
+          expected = {
+              "manifest_schema": 1,
+              "ext_version": os.environ["EXT_VERSION"],
+              "source_commit": os.environ["SOURCE_COMMIT"],
+              "platform": "linux",
+              "architecture": "arm64",
+              "distribution": "Debian 13 Trixie",
+              "node_version": "v24.22.2",
+              "pnpm_version": "12.16.1",
+              "deployment_mode": "native",
+              "snapshot_schema": 1,
+          }
+
+          for key, value in expected.items():
+              actual = manifest.get(key)
+
+              if actual != value:
+                  raise SystemExit(
+                      f"Manifest mismatch: {key}: {actual!r}"
+                  )
+
+              print(f"PASS: {key} = {actual}")
+
+          print("Build manifest: PASS")
+          MANIFEST
+
+          ls -lh
+
+      - name: Check archive for private runtime data
+        run: |
+          set -euo pipefail
+
+          cd "${RUNNER_TEMP}/ext-native"
+
+          python3 - <<'ARCHIVE'
+          import os
+          import tarfile
+          from pathlib import PurePosixPath
+
+          package = (
+              "crowdsec-web-ui-ext-v"
+              + os.environ["EXT_VERSION"]
+              + "-linux-arm64"
+          )
+
+          archive = package + ".tar.gz"
+
+          allowed = {
+              "dist",
+              "node_modules",
+              "geonames",
+              "scripts",
+              "package.json",
+              "pnpm-workspace.yaml",
+              "pnpm-lock.yaml",
+              "LICENSE",
+              "BUILD-MANIFEST.json",
+          }
+
+          with tarfile.open(archive, "r:gz") as stream:
+              for member in stream:
+                  path = PurePosixPath(member.name)
+                  parts = path.parts
+
+                  if path.is_absolute() or ".." in parts:
+                      raise SystemExit(
+                          f"Unsafe archive path: {member.name}"
+                      )
+
+                  if not parts or parts[0] != package:
+                      raise SystemExit(
+                          f"Unexpected archive root: {member.name}"
+                      )
+
+                  if len(parts) > 1 and parts[1] not in allowed:
+                      raise SystemExit(
+                          f"Unexpected runtime entry: {member.name}"
+                      )
+
+                  if member.isdev() or member.isfifo():
+                      raise SystemExit(
+                          f"Unexpected special file: {member.name}"
+                      )
+
+          print("Archive root and runtime allowlist: PASS")
+          ARCHIVE
+
+      - name: Publish native build summary
+        run: |
+          set -euo pipefail
+
+          cd "${RUNNER_TEMP}/ext-native"
+
+          PACKAGE="crowdsec-web-ui-ext-v${EXT_VERSION}-linux-arm64"
+
+          {
+            echo "# CrowdSec EXT native ARM64 build"
+            echo
+            echo "| Property | Value |"
+            echo "|---|---|"
+            echo "| EXT version | ${EXT_VERSION} |"
+            echo "| Source commit | ${SOURCE_COMMIT} |"
+            echo "| Architecture | Linux ARM64 |"
+            echo "| Distribution | Debian 13 Trixie |"
+            echo "| Node.js | 24.22.2 |"
+            echo "| pnpm | 12.16.1 |"
+            echo "| Native build | PASS |"
+            echo "| SQLite qualification | PASS |"
+            echo "| Relocatable archive | PASS |"
+            echo "| SHA-256 verification | PASS |"
+            echo
+            echo "Archive:"
+            echo
+            echo "\`${PACKAGE}.tar.gz\`"
+            echo
+            echo "SHA-256:"
+            echo
+            echo '```text'
+            cat "${PACKAGE}.tar.gz.sha256"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload native ARM64 artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: crowdsec-web-ui-ext-v${{ env.EXT_VERSION }}-linux-arm64-${{ env.VITE_COMMIT_HASH }}
+          path: |
+            ${{ runner.temp }}/ext-native/*.tar.gz
+            ${{ runner.temp }}/ext-native/*.tar.gz.sha256
+            ${{ runner.temp }}/ext-native/BUILD-MANIFEST.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

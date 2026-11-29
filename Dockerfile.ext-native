@@ -1,0 +1,111 @@
+# ============================================================================
+# TiicoHome - CrowdSec EXT - Native Linux ARM64 Builder
+# ============================================================================
+#
+# File          : Dockerfile.ext-native
+# Location      : Repository root
+# Version       : 0.1.0
+# Date          : 2026-11-29
+# Author        : tiico0
+#
+# Component     : CrowdSec Web UI - EXT integration
+# Target        : EXT GUI V0.1.0
+# Upstream      : CrowdSec Web UI 2026.11.12
+#
+# DESCRIPTION
+# ----------------------------------------------------------------------------
+# Build a native Linux ARM64 application archive on Debian Trixie.
+# Docker is used only as a build environment.
+#
+# OBJECTIVES
+# ----------------------------------------------------------------------------
+# - Preserve upstream dependency versions.
+# - Build native application files for Linux ARM64.
+# - Validate native SQLite dependencies.
+# - Include immutable GeoNames snapshots.
+# - Exclude development dependencies from the runtime archive.
+#
+# DEPENDENCIES
+# ----------------------------------------------------------------------------
+# Node.js 24.22.2 on Debian Trixie.
+# pnpm 12.16.1.
+# Python 3, make, g++ and standard archive tools.
+#
+# EXECUTION
+# ----------------------------------------------------------------------------
+# Build with Docker on a native Linux ARM64 runner.
+# Export generated archives from /output.
+#
+# SUPERVISION
+# ----------------------------------------------------------------------------
+# Build and packaging failures must stop the image construction.
+#
+# SECURITY
+# ----------------------------------------------------------------------------
+# No production configuration, database or credentials.
+# Explicit source file inclusion.
+# No deployment or registry publication.
+#
+# MAINTENANCE
+# ----------------------------------------------------------------------------
+# Keep build dependencies aligned with upstream Dockerfile.
+# Review runtime dependencies following upstream upgrades.
+#
+# HISTORY
+# ----------------------------------------------------------------------------
+# 0.1.0 - 2026-11-29
+# Initial native Linux ARM64 builder.
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+# ============================================================================
+
+FROM node:24.22.2-trixie-slim AS builder
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        python3 \
+        make \
+        g++ \
+        file \
+        tar \
+        gzip \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN npm install -g pnpm@12.16.1
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+
+RUN pnpm install --frozen-lockfile --prod=false
+
+COPY client ./client
+COPY server ./server
+COPY shared ./shared
+COPY scripts ./scripts
+
+COPY tsconfig.json ./
+COPY tsup.config.ts ./
+COPY vite.config.ts ./
+COPY vitest.config.ts ./
+COPY vitest.server.config.ts ./
+COPY vitest.client.config.ts ./
+COPY vitest.ext.server.config.ts ./
+COPY vitest.ext.client.config.ts ./
+
+COPY LICENSE* ./
+
+ARG EXT_VERSION=0.1.0
+ARG VITE_VERSION
+ARG VITE_COMMIT_HASH
+ARG VITE_BUILD_DATE
+ARG VITE_REPO_URL
+ARG VITE_BRANCH
+ARG SOURCE_COMMIT
+
+RUN bash scripts/build-ext-native.sh
+
+FROM scratch AS artifact
+
+COPY --from=builder /output/ /

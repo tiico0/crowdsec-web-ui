@@ -32,7 +32,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['vite.config.ts', 'vitest.config.ts', 'vitest.server.config.ts', 'vitest.client.config.ts', 'tsup.config.ts'],
+    files: ['vite.config.ts', 'vitest.config.ts', 'vitest.server.config.ts', 'vitest.client.config.ts', 'vitest.ext.server.config.ts', 'vitest.ext.client.config.ts', 'tsup.config.ts'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: {
       ecmaVersion: 'latest',

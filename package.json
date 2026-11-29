@@ -38,6 +38,15 @@
     "coverage:check": "node --experimental-strip-types scripts/check-coverage.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint client eslint.config.js vite.config.ts vitest.config.ts vitest.server.config.ts vitest.client.config.ts tsup.config.ts",
+    "test:ext:server": "vitest run --config vitest.ext.server.config.ts",
+    "test:ext:client": "vitest run --config vitest.ext.client.config.ts",
+    "test:ext": "pnpm run test:ext:server && pnpm run test:ext:client",
+    "coverage:ext:server": "vitest run --config vitest.ext.server.config.ts --coverage",
+    "coverage:ext:client": "vitest run --config vitest.ext.client.config.ts --coverage",
+    "coverage:ext": "pnpm run coverage:ext:server && pnpm run coverage:ext:client",
+    "lint:ext:server": "eslint --config eslint.ext.config.js --max-warnings 0 eslint.ext.config.js server/tiicohome-ext/",
+    "lint:ext:client": "eslint --max-warnings 0 client/src/components/tiicohome-ext/ client/src/hooks/useTiicoHomeExt*.ts client/src/hooks/__tests__/useTiicoHomeExt*.test.tsx client/src/lib/tiicohomeExtApi.ts client/src/lib/extAbortable.ts client/src/lib/__tests__/tiicohomeExtApi*.test.ts client/src/lib/__tests__/extAbortable.test.ts client/src/locales/__tests__/tiicohomeExtLocales.test.ts client/src/pages/TiicoHomeExt.tsx vitest.ext.server.config.ts vitest.ext.client.config.ts",
+    "lint:ext": "pnpm run lint:ext:server && pnpm run lint:ext:client",
     "verify": "pnpm run test && pnpm run coverage && pnpm run typecheck && pnpm run lint && pnpm run build"
   },
   "dependencies": {
