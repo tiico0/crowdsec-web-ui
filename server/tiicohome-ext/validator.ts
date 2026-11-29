@@ -5,7 +5,7 @@
  *
  * File          : validator.ts
  * Location      : server/tiicohome-ext/
- * Version       : 0.1.0
+ * Version       : 0.1.1
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -22,8 +22,10 @@
  * ----------------------------------------------------------------------------
  * - Validate schema version and field types.
  * - Reject unexpected fields.
- * - Validate IP addresses and timestamps.
- * - Validate aggregate counters.
+ * - Validate IP addresses and calendar timestamps.
+ * - Normalize IP addresses for consistency checks.
+ * - Validate aggregate sanction and operation counters.
+ * - Preserve compatibility with truncated operation history.
  * - Prevent exposure of malformed collector data.
  *
  * DEPENDENCIES
@@ -46,14 +48,25 @@
  * No network access.
  * No database access.
  * No mutation of input data.
+ * No RouterOS enforcement operations.
  *
  * MAINTENANCE
  * ----------------------------------------------------------------------------
  * Keep validation synchronized with the supported JSON schema.
+ * Preserve Python collector IP normalization semantics.
+ * Never interpret historical ADD as current RouterOS state.
  * Review validation rules when introducing new schema versions.
  *
  * HISTORY
  * ----------------------------------------------------------------------------
+ * 0.1.1 - 2026-11-29
+ * Add strict calendar validation.
+ * Normalize IPv4 and IPv6 addresses for aggregate consistency.
+ * Verify active unique IP and missing historical ADD counters.
+ * Verify historical flags against exported operations.
+ * Verify exported operation counts by action and status.
+ * Preserve support for truncated histories.
+ *
  * 0.1.0 - 2026-11-29
  * Initial runtime snapshot validation.
  *
@@ -62,6 +75,7 @@
  */
 
 import { isIP } from 'node:net';
+import { URL } from 'node:url';
 
 import {
   EXT_SCHEMA_VERSION,
@@ -174,6 +188,18 @@ function isEnum(
   );
 }
 
+function isLeapYear(
+  year: number,
+): boolean {
+  return (
+    year % 4 === 0 &&
+    (
+      year % 100 !== 0 ||
+      year % 400 === 0
+    )
+  );
+}
+
 function isDateTime(
   value: unknown,
 ): value is string {
@@ -182,12 +208,100 @@ function isDateTime(
   }
 
   const pattern =
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
-  return (
-    pattern.test(value) &&
-    Number.isFinite(Date.parse(value))
-  );
+  const match = pattern.exec(value);
+
+  if (!match || match[0] !== value) {
+    return false;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+
+  if (
+    year < 1 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
+  ) {
+    return false;
+  }
+
+  const daysPerMonth = [
+    31,
+    isLeapYear(year) ? 29 : 28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ];
+
+  if (day > daysPerMonth[month - 1]) {
+    return false;
+  }
+
+  return Number.isFinite(Date.parse(value));
+}
+
+function normalizeIPAddress(
+  value: string,
+): string | null {
+  const family = isIP(value);
+
+  if (family === 4) {
+    return value;
+  }
+
+  if (family !== 6) {
+    return null;
+  }
+
+  /*
+   * Preserve the scope identifier of scoped IPv6 addresses.
+   * Python ipaddress retains this identifier when converting
+   * an IPv6Address to its canonical string representation.
+   */
+
+  const scopeIndex = value.indexOf('%');
+
+  const address = scopeIndex === -1
+    ? value
+    : value.slice(0, scopeIndex);
+
+  const scope = scopeIndex === -1
+    ? ''
+    : value.slice(scopeIndex);
+
+  try {
+    const hostname = new URL(
+      `http://[${address}]/`,
+    ).hostname;
+
+    if (
+      !hostname.startsWith('[') ||
+      !hostname.endsWith(']')
+    ) {
+      return null;
+    }
+
+    return hostname.slice(1, -1) + scope;
+  } catch {
+    return null;
+  }
 }
 
 function isIPAddress(
@@ -477,13 +591,52 @@ function validateConsistency(
 
   const sanctionIds = new Set<string>();
 
+  const activeIps = new Set<string>();
+
+  const historicalFlags =
+    new Map<string, boolean>();
+
+  /*
+   * Sanction counters and historical verification flags.
+   */
+
   for (const sanction of snapshot.sanctions) {
     if (sanctionIds.has(sanction.sanction_id)) {
       return false;
     }
 
     sanctionIds.add(sanction.sanction_id);
+
     statusCounters[sanction.effective_status]++;
+
+    const ip = normalizeIPAddress(
+      sanction.source_ip,
+    );
+
+    if (ip === null) {
+      return false;
+    }
+
+    const previousFlag = historicalFlags.get(ip);
+
+    if (
+      previousFlag !== undefined &&
+      previousFlag !== sanction.historical_add_verified
+    ) {
+      return false;
+    }
+
+    historicalFlags.set(
+      ip,
+      sanction.historical_add_verified,
+    );
+
+    if (
+      sanction.effective_status === 'ACTIVE' &&
+      sanction.action === 'BAN'
+    ) {
+      activeIps.add(ip);
+    }
   }
 
   if (
@@ -501,16 +654,33 @@ function validateConsistency(
     return false;
   }
 
+  let activeWithoutVerifiedAdd = 0;
+
+  for (const ip of activeIps) {
+    if (historicalFlags.get(ip) === false) {
+      activeWithoutVerifiedAdd++;
+    }
+  }
+
   if (
-    summary.active_ips >
-      summary.sanctions_active ||
-    summary.active_ips_without_verified_add >
-      summary.active_ips
+    summary.active_ips !== activeIps.size ||
+    summary.active_ips_without_verified_add !==
+      activeWithoutVerifiedAdd
   ) {
     return false;
   }
 
+  /*
+   * Exported operations and historical verified ADD IPs.
+   */
+
   const operationIds = new Set<number>();
+
+  const exportedGroups =
+    new Map<string, number>();
+
+  const exportedVerifiedIps =
+    new Set<string>();
 
   for (const operation of snapshot.operations) {
     if (operationIds.has(operation.id)) {
@@ -518,13 +688,38 @@ function validateConsistency(
     }
 
     operationIds.add(operation.id);
+
+    const ip = normalizeIPAddress(operation.ip);
+
+    if (ip === null) {
+      return false;
+    }
+
+    const key =
+      `${operation.action}:${operation.status}`;
+
+    exportedGroups.set(
+      key,
+      (exportedGroups.get(key) ?? 0) + 1,
+    );
+
+    if (
+      operation.action === 'ADD' &&
+      operation.status === 'VERIFIED'
+    ) {
+      exportedVerifiedIps.add(ip);
+    }
   }
+
+  /*
+   * Full-history aggregate counters.
+   */
 
   let total = 0;
   let verifiedAdd = 0;
   let unresolved = 0;
 
-  const groups = new Set<string>();
+  const groups = new Map<string, number>();
 
   for (const group of snapshot.operation_counts) {
     const key = `${group.action}:${group.status}`;
@@ -533,7 +728,8 @@ function validateConsistency(
       return false;
     }
 
-    groups.add(key);
+    groups.set(key, group.count);
+
     total += group.count;
 
     if (
@@ -549,6 +745,14 @@ function validateConsistency(
     ) {
       unresolved += group.count;
     }
+
+    if (
+      !Number.isSafeInteger(total) ||
+      !Number.isSafeInteger(verifiedAdd) ||
+      !Number.isSafeInteger(unresolved)
+    ) {
+      return false;
+    }
   }
 
   if (
@@ -559,17 +763,87 @@ function validateConsistency(
     return false;
   }
 
-  return (
-    snapshot.operations_exported ===
-      snapshot.operations.length &&
-    snapshot.operations_exported <=
-      summary.operations_total &&
-    snapshot.operations_truncated ===
+  /*
+   * Exported history must be compatible with global counters.
+   */
+
+  if (
+    snapshot.operations_exported !==
+      snapshot.operations.length ||
+    snapshot.operations_exported >
+      summary.operations_total ||
+    snapshot.operations_truncated !==
       (
         snapshot.operations_exported <
         summary.operations_total
       )
-  );
+  ) {
+    return false;
+  }
+
+  for (const [key, count] of exportedGroups) {
+    const globalCount = groups.get(key);
+
+    if (
+      globalCount === undefined ||
+      count > globalCount
+    ) {
+      return false;
+    }
+  }
+
+  if (!snapshot.operations_truncated) {
+    for (const [key, count] of groups) {
+      if (
+        (exportedGroups.get(key) ?? 0) !== count
+      ) {
+        return false;
+      }
+    }
+  }
+
+  /*
+   * Historical flags:
+   *
+   * A complete export must match the historical ADD flags.
+   * A truncated export may omit older verified operations,
+   * but cannot contradict a visible verified ADD.
+   */
+
+  let historicalIpsMissingFromExport = 0;
+
+  for (const [ip, historical] of historicalFlags) {
+    const exported = exportedVerifiedIps.has(ip);
+
+    if (exported && !historical) {
+      return false;
+    }
+
+    if (!snapshot.operations_truncated) {
+      if (historical !== exported) {
+        return false;
+      }
+    }
+
+    if (historical && !exported) {
+      historicalIpsMissingFromExport++;
+    }
+  }
+
+  const exportedVerifiedAdd =
+    exportedGroups.get('ADD:VERIFIED') ?? 0;
+
+  const missingVerifiedAdd =
+    verifiedAdd - exportedVerifiedAdd;
+
+  if (
+    historicalIpsMissingFromExport >
+      missingVerifiedAdd
+  ) {
+    return false;
+  }
+
+  return true;
 }
 
 export function validateExtSnapshot(

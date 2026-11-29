@@ -5,7 +5,7 @@
  *
  * File          : useTiicoHomeExtAvailability.ts
  * Location      : client/src/hooks/
- * Version       : 0.1.0
+ * Version       : 0.1.1
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -55,6 +55,10 @@
  *
  * HISTORY
  * ----------------------------------------------------------------------------
+ * 0.1.1 - 2026-11-29
+ * Enforce timeout independently of request settlement.
+ * Protect both HTTP response and JSON body waits.
+ *
  * 0.1.0 - 2026-11-29
  * Initial authenticated feature discovery hook.
  *
@@ -78,6 +82,8 @@ import {
 import {
   sessionFetch,
 } from '../lib/sessionFetch';
+
+import { awaitExtAbortable } from '../lib/extAbortable';
 
 const EXT_STATUS_PATH =
   '/api/tiicohome/ext/status';
@@ -162,7 +168,8 @@ export function useTiicoHomeExtAvailability():
     async function discover(): Promise<void> {
       try {
         const response =
-          await sessionFetch(
+          await awaitExtAbortable(
+            sessionFetch(
             apiUrl(EXT_STATUS_PATH),
             {
               method: 'GET',
@@ -174,6 +181,8 @@ export function useTiicoHomeExtAvailability():
               },
               signal: controller.signal,
             },
+            ),
+            controller.signal,
           );
 
         if (!response.ok) {
@@ -198,7 +207,10 @@ export function useTiicoHomeExtAvailability():
         }
 
         const payload: unknown =
-          await response.json();
+          await awaitExtAbortable(
+            response.json(),
+            controller.signal,
+          );
 
         if (
           typeof payload !== 'object' ||

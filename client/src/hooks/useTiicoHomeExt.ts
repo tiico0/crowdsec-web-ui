@@ -5,7 +5,7 @@
  *
  * File          : useTiicoHomeExt.ts
  * Location      : client/src/hooks/
- * Version       : 0.1.1
+ * Version       : 0.1.2
  * Date          : 2026-11-29
  * Author        : tiico0
  *
@@ -65,6 +65,10 @@
  *
  * HISTORY
  * ----------------------------------------------------------------------------
+ * 0.1.2 - 2026-11-29
+ * Enforce timeout independently of request settlement.
+ * Allow polling recovery after a blocked promise.
+ *
  * 0.1.1 - 2026-11-29
  * Reset state outside effect initialization.
  * Separate initial loading from subsequent refreshes.
@@ -94,6 +98,8 @@ import {
   fetchExtSnapshot,
   type ExtApiErrorCode,
 } from '../lib/tiicohomeExtApi';
+
+import { awaitExtAbortable } from '../lib/extAbortable';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -292,7 +298,10 @@ export function useTiicoHomeExt(
 
       try {
         const response =
-          await fetchExtSnapshot(
+          await awaitExtAbortable(
+            fetchExtSnapshot(
+              requestController.signal,
+            ),
             requestController.signal,
           );
 
