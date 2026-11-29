@@ -49,6 +49,7 @@ import {
 } from './normalized-record';
 import { LapiClient } from './lapi';
 import { createDashboardAuth } from './app-auth';
+import { registerExtRoutes } from './tiicohome-ext/routes';
 import { createAuditLogger } from './audit-log';
 import { createNotificationService } from './notifications';
 import type { MqttPublishConfig } from './notifications/mqtt-client';
@@ -1278,6 +1279,12 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     app.get(`${config.basePath}/api/health`, healthHandler);
   }
   dashboardAuth.registerRoutes(app);
+
+  registerExtRoutes({
+    app,
+    basePath: config.basePath,
+    auth: dashboardAuth,
+  });
   registerSavedFilterRoutes({
     app,
     basePath: config.basePath,
